@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { ShieldAlert, KeyRound, X, AlertTriangle, CheckCircle2 } from 'lucide-react';
 
 export const ADMIN_SECURITY_PASSWORD = 'Mango@123';
@@ -33,6 +33,13 @@ export const SecurityActionModal: React.FC<SecurityActionModalProps> = ({
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      setPassword('');
+      setError(null);
+    }
+  }, [isOpen]);
+
   if (!isOpen) return null;
 
   const isDelete = actionType === 'delete';
@@ -50,6 +57,7 @@ export const SecurityActionModal: React.FC<SecurityActionModalProps> = ({
     }
 
     setError(null);
+    setPassword('');
     onConfirm();
   };
 

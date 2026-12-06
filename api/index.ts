@@ -161,9 +161,13 @@ export default async function handler(
     // -------------------------------------------------------------------------
     if (path === "/auth/login" && req.method === "POST") {
       const { email, identifier, password } = req.body || {};
-      const loginEmail = String(email || identifier || "")
+      const rawIdentifier = String(email || identifier || "")
         .toLowerCase()
         .trim();
+      const loginEmail =
+        rawIdentifier === "admin" || rawIdentifier === "jdmadmin"
+          ? "jucicooladmin"
+          : rawIdentifier;
 
       if (!loginEmail || !password) {
         return res.status(400).json({
@@ -171,11 +175,21 @@ export default async function handler(
         });
       }
 
-      const { data: user, error } = await supabase
+      let { data: user, error } = await supabase
         .from("users")
         .select("*")
         .eq("email", loginEmail)
         .maybeSingle();
+
+      if (!user && !loginEmail.includes("@")) {
+        const fallbackRes = await supabase
+          .from("users")
+          .select("*")
+          .eq("email", `${loginEmail}@jucicool.com`)
+          .maybeSingle();
+        user = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (error || !user) {
         return res.status(401).json({ error: "Invalid credentials" });
@@ -1102,6 +1116,10 @@ export default async function handler(
       return res.status(200).json(
         (data || []).map((p: any) => ({
           ...p,
+          retail_price: Number(p.retail_price || 0),
+          wholesale_price: Number(p.wholesale_price || 0),
+          stock_quantity: Number(p.stock_quantity || 0),
+          min_wholesale_qty: Number(p.min_wholesale_qty || 1),
           category_name: p.product_categories?.name || "",
           category_slug: p.product_categories?.slug || "",
           extra_images: (p.product_images || [])

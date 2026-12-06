@@ -905,6 +905,21 @@ export async function deleteAdminWholesaleOrder(id: number): Promise<any> {
 // ADMIN PRODUCTS INVENTORY
 // ----------------------------------------------------
 
+function handleAdminAuthStatus(res: Response, errData: any) {
+  if (
+    (res.status === 401 || res.status === 403) &&
+    errData?.error &&
+    typeof window !== 'undefined'
+  ) {
+    const token = localStorage.getItem('jucicool_admin_token');
+    if (token && res.status === 401) {
+      localStorage.removeItem('jucicool_admin_token');
+      localStorage.removeItem('jucicool_admin_user');
+      window.dispatchEvent(new Event('juci-admin-auth-invalid'));
+    }
+  }
+}
+
 export async function fetchAdminProducts(): Promise<Product[]> {
   try {
     const res = await fetch(`${API_BASE}/admin/products`, {
@@ -913,8 +928,17 @@ export async function fetchAdminProducts(): Promise<Product[]> {
 
     if (res.ok) {
       return await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      handleAdminAuthStatus(res, errData);
+      if (errData?.error) {
+        throw new Error(errData.error);
+      }
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('fetchAdminProducts server unavailable, trying Supabase or local store:', err);
   }
 
@@ -1016,12 +1040,24 @@ export async function updateAdminProduct(
 
     if (res.ok) {
       updatedResult = await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      handleAdminAuthStatus(res, errData);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('updateAdminProduct server unavailable, updating locally:', err);
   }
 
-  const updated = updateLocalProduct(id, productData);
+  let updated: any = null;
+  try {
+    updated = updateLocalProduct(id, productData);
+  } catch {
+    // Product may only exist in backend/Supabase and not in localStorage cache
+  }
 
   // Sync to Supabase if configured
   if (isSupabaseConfigured) {
@@ -1070,6 +1106,7 @@ export async function deleteAdminProduct(id: number): Promise<any> {
       deleteResult = await res.json();
     } else {
       const errData = await res.json().catch(() => null);
+      handleAdminAuthStatus(res, errData);
       if (errData?.error) throw new Error(errData.error);
     }
   } catch (err: any) {

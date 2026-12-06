@@ -96,17 +96,23 @@ export const ProductInventoryTab: React.FC = () => {
 
   const handleAuthorizedDeleteProduct = async () => {
     if (!pendingDeleteProduct) return;
-    setIsDeleting(pendingDeleteProduct.id);
+    const target = pendingDeleteProduct;
+    setIsDeleting(target.id);
     setDeleteSecurityOpen(false);
     try {
-      await deleteAdminProduct(pendingDeleteProduct.id);
-      await loadProducts();
-      if (editingProduct && editingProduct.id === pendingDeleteProduct.id) {
+      await deleteAdminProduct(target.id);
+      setProducts((prev) => prev.filter((p) => p.id !== target.id));
+      if (editingProduct && editingProduct.id === target.id) {
         setEditingProduct(null);
       }
-      alert(`"${pendingDeleteProduct.name}" and its stored images have been permanently deleted.`);
+      try {
+        await loadProducts();
+      } catch (refreshErr) {
+        console.warn('Product deleted, but refreshing list failed:', refreshErr);
+      }
+      alert(`"${target.name}" and its stored images have been permanently deleted.`);
     } catch (err: any) {
-      alert('Failed to delete product: ' + err.message);
+      alert('Failed to delete product: ' + (err?.message || 'Error'));
     } finally {
       setIsDeleting(null);
       setPendingDeleteProduct(null);
@@ -279,11 +285,11 @@ export const ProductInventoryTab: React.FC = () => {
                         <div className="text-[10px] text-slate-500">{p.packaging_type}</div>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <span className="font-extrabold text-[#183D2B] text-sm">₹{p.retail_price.toFixed(2)}</span>
+                        <span className="font-extrabold text-[#183D2B] text-sm">₹{Number(p.retail_price || 0).toFixed(2)}</span>
                         <div className="text-[10px] text-[#68756B]">Normal Customer</div>
                       </td>
                       <td className="py-3 px-4 text-right">
-                        <span className="font-extrabold text-[#138443] text-sm">₹{(p.wholesale_price || 0).toFixed(2)}</span>
+                        <span className="font-extrabold text-[#138443] text-sm">₹{Number(p.wholesale_price || 0).toFixed(2)}</span>
                         <div className="text-[10px] text-emerald-700 font-semibold">Dealer / Bulk</div>
                       </td>
                       <td className="py-3 px-4 text-center">
@@ -499,11 +505,16 @@ export const ProductInventoryTab: React.FC = () => {
               <div className="pt-3 border-t border-[#E6EBDD] flex items-center justify-between">
                 <button
                   type="button"
+                  disabled={isDeleting === editingProduct.id}
                   onClick={() => handleDeleteProduct(editingProduct.id, editingProduct.name)}
-                  className="px-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-bold flex items-center gap-1 text-xs"
+                  className="px-3 py-2 rounded-xl border border-red-200 text-red-600 hover:bg-red-50 font-bold flex items-center gap-1 text-xs disabled:opacity-50"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  <span>Delete Product</span>
+                  {isDeleting === editingProduct.id ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="w-3.5 h-3.5" />
+                  )}
+                  <span>{isDeleting === editingProduct.id ? 'Deleting...' : 'Delete Product'}</span>
                 </button>
 
                 <div className="flex gap-2">

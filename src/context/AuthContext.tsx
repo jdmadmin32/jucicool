@@ -99,6 +99,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     localStorage.removeItem('jucicool_admin_user');
   };
 
+  useEffect(() => {
+    const handleInvalidAdminAuth = () => {
+      setUser(null);
+      setToken(null);
+    };
+    window.addEventListener('juci-admin-auth-invalid', handleInvalidAdminAuth);
+    return () => {
+      window.removeEventListener('juci-admin-auth-invalid', handleInvalidAdminAuth);
+    };
+  }, []);
+
   // Customer / User login (supports dealer, customer, and admin accounts)
   const customerLogin = async (identifier: string, pass: string) => {
     setIsLoading(true);
