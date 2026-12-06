@@ -604,8 +604,14 @@ export async function deleteAdminRetailOrder(id: number): Promise<any> {
     if (res.ok) {
       deleteLocalRetailOrder(id);
       return await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('deleteAdminRetailOrder server unavailable, deleting locally:', err);
   }
 
@@ -715,8 +721,14 @@ export async function deleteAdminBulkEnquiry(id: number): Promise<any> {
     if (res.ok) {
       deleteLocalBulkEnquiry(id);
       return await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('deleteAdminBulkEnquiry server unavailable, deleting locally:', err);
   }
 
@@ -874,8 +886,14 @@ export async function deleteAdminWholesaleOrder(id: number): Promise<any> {
     if (res.ok) {
       deleteLocalWholesaleOrder(id);
       return await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('deleteAdminWholesaleOrder server unavailable, deleting locally:', err);
   }
 
@@ -1050,19 +1068,31 @@ export async function deleteAdminProduct(id: number): Promise<any> {
 
     if (res.ok) {
       deleteResult = await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('deleteAdminProduct server unavailable, deleting locally:', err);
   }
 
   deleteLocalProduct(id);
 
-  if (isSupabaseConfigured) {
+  if (!deleteResult && isSupabaseConfigured) {
     try {
       await supabase.from('product_images').delete().eq('product_id', id);
-      await supabase.from('products').delete().eq('id', id);
+      await supabase.from('retail_order_items').delete().eq('product_id', id);
+      await supabase.from('bulk_enquiry_items').delete().eq('product_id', id);
+      await supabase.from('quotation_items').delete().eq('product_id', id);
+      await supabase.from('wholesale_order_items').delete().eq('product_id', id);
+      const { error } = await supabase.from('products').delete().eq('id', id);
+      if (error) throw new Error(error.message);
     } catch (supaErr) {
       console.warn('Supabase delete sync warning:', supaErr);
+      throw supaErr;
     }
   }
 

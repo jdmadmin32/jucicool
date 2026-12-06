@@ -96,7 +96,7 @@ export function initDatabase() {
       quantity INTEGER NOT NULL,
       total_price REAL NOT NULL,
       FOREIGN KEY (order_id) REFERENCES retail_orders (id) ON DELETE CASCADE,
-      FOREIGN KEY (product_id) REFERENCES products (id)
+      FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
     );
 
     -- Bulk Enquiries ("Get Best Price")
@@ -131,7 +131,7 @@ export function initDatabase() {
       requested_quantity INTEGER NOT NULL,
       unit_label TEXT DEFAULT 'Units', -- 'Units', 'Cartons'
       FOREIGN KEY (enquiry_id) REFERENCES bulk_enquiries (id) ON DELETE CASCADE,
-      FOREIGN KEY (product_id) REFERENCES products (id)
+      FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
     );
 
     -- Wholesale Quotations (Private to Admin/Authorized)
@@ -157,7 +157,7 @@ export function initDatabase() {
       created_by TEXT NOT NULL DEFAULT 'Admin',
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (enquiry_id) REFERENCES bulk_enquiries (id)
+      FOREIGN KEY (enquiry_id) REFERENCES bulk_enquiries (id) ON DELETE CASCADE
     );
 
     -- Quotation Items
@@ -171,15 +171,15 @@ export function initDatabase() {
       approved_unit_price REAL NOT NULL, -- Private wholesale price set by admin
       total_price REAL NOT NULL,
       FOREIGN KEY (quotation_id) REFERENCES quotations (id) ON DELETE CASCADE,
-      FOREIGN KEY (product_id) REFERENCES products (id)
+      FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
     );
 
     -- Wholesale Orders (Converted from accepted quotations)
     CREATE TABLE IF NOT EXISTS wholesale_orders (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       order_number TEXT NOT NULL UNIQUE,
-      quotation_id INTEGER NOT NULL,
-      enquiry_id INTEGER NOT NULL,
+      quotation_id INTEGER,
+      enquiry_id INTEGER,
       business_name TEXT NOT NULL,
       contact_person TEXT NOT NULL,
       phone_number TEXT NOT NULL,
@@ -196,8 +196,8 @@ export function initDatabase() {
       notes TEXT,
       created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
       updated_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-      FOREIGN KEY (quotation_id) REFERENCES quotations (id),
-      FOREIGN KEY (enquiry_id) REFERENCES bulk_enquiries (id)
+      FOREIGN KEY (quotation_id) REFERENCES quotations (id) ON DELETE SET NULL,
+      FOREIGN KEY (enquiry_id) REFERENCES bulk_enquiries (id) ON DELETE SET NULL
     );
 
     -- Wholesale Order Items
@@ -211,7 +211,7 @@ export function initDatabase() {
       unit_price REAL NOT NULL,
       total_price REAL NOT NULL,
       FOREIGN KEY (wholesale_order_id) REFERENCES wholesale_orders (id) ON DELETE CASCADE,
-      FOREIGN KEY (product_id) REFERENCES products (id)
+      FOREIGN KEY (product_id) REFERENCES products (id) ON DELETE CASCADE
     );
 
     -- Status Change History for Enquiries & Orders

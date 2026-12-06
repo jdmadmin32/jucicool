@@ -269,8 +269,8 @@ export default async function handler(
     // -------------------------------------------------------------------------
     // Retail order submission: POST /api/retail-orders
     // -------------------------------------------------------------------------
-    
-    
+
+
     // Retail order submission: POST /api/retail-orders
     if (path === "/retail-orders" && req.method === "POST") {
       const body = req.body || {};
@@ -490,9 +490,9 @@ export default async function handler(
       const query =
         String(
           (req.query as any).q ||
-            (req.query as any).query ||
-            path.split("/").pop() ||
-            ""
+          (req.query as any).query ||
+          path.split("/").pop() ||
+          ""
         ).trim();
 
       if (!query) {
@@ -519,7 +519,7 @@ export default async function handler(
     // -------------------------------------------------------------------------
     // Bulk enquiry submission: POST /api/bulk-enquiries
     // -------------------------------------------------------------------------
-    
+
     // Bulk enquiry submission: POST /api/bulk-enquiries
     if (path === "/bulk-enquiries" && req.method === "POST") {
       const body = req.body || {};
@@ -635,9 +635,9 @@ export default async function handler(
     ) {
       const query = String(
         (req.query as any).q ||
-          (req.query as any).query ||
-          path.split("/").pop() ||
-          ""
+        (req.query as any).query ||
+        path.split("/").pop() ||
+        ""
       ).trim();
 
       if (!query) {
@@ -730,7 +730,7 @@ export default async function handler(
     }
 
     // Admin routes are not implemented in this file yet.
-    
+
     // -------------------------------------------------------------------------
     // ADMIN: List bulk enquiries
     // GET /api/admin/bulk-enquiries
@@ -894,7 +894,42 @@ export default async function handler(
       });
     }
 
-    
+    // -------------------------------------------------------------------------
+    // ADMIN: Delete bulk enquiry
+    // DELETE /api/admin/bulk-enquiries/:id
+    // -------------------------------------------------------------------------
+    if (adminEnquiryMatch && req.method === "DELETE") {
+      const user = verifyToken(req);
+      if (!user) return res.status(401).json({ error: "Authentication required" });
+      if (user.role !== "admin") return res.status(403).json({ error: "Admin access required" });
+
+      const enquiryId = Number(adminEnquiryMatch[1]);
+
+      // Remove linked quotations & their items first (FK: quotations.enquiry_id -> bulk_enquiries.id)
+      const { data: linkedQuotes, error: quoteFetchError } = await supabase
+        .from("quotations")
+        .select("id")
+        .eq("enquiry_id", enquiryId);
+
+      if (quoteFetchError) return res.status(500).json({ error: quoteFetchError.message });
+
+      const quoteIds = (linkedQuotes || []).map((q: any) => q.id);
+      if (quoteIds.length > 0) {
+        await supabase.from("quotation_items").delete().in("quotation_id", quoteIds);
+        const { error: qDelError } = await supabase.from("quotations").delete().in("id", quoteIds);
+        if (qDelError) return res.status(500).json({ error: qDelError.message });
+      }
+
+      await supabase.from("bulk_enquiry_items").delete().eq("enquiry_id", enquiryId);
+      await supabase.from("status_history").delete().eq("entity_type", "bulk_enquiry").eq("entity_id", enquiryId);
+
+      const { error } = await supabase.from("bulk_enquiries").delete().eq("id", enquiryId);
+      if (error) return res.status(500).json({ error: error.message });
+
+      return res.status(200).json({ success: true, message: "Bulk enquiry deleted successfully" });
+    }
+
+
     // GET /admin/dashboard
     if (path === "/admin/dashboard" && req.method === "GET") {
       const user = verifyToken(req);
@@ -1152,8 +1187,25 @@ export default async function handler(
       const productId = Number(adminProductMatch[1]);
 
       if (req.method === "DELETE") {
-        // Remove gallery images first (FK constraint)
-        await supabase.from("product_images").delete().eq("product_id", productId);
+        // Remove dependent rows referencing this product first (FK constraints)
+        const dependentTables = [
+          "product_images",
+          "retail_order_items",
+          "bulk_enquiry_items",
+          "quotation_items",
+          "wholesale_order_items",
+        ];
+
+        for (const table of dependentTables) {
+          const { error: depError } = await supabase
+            .from(table)
+            .delete()
+            .eq("product_id", productId);
+          if (depError) {
+            return res.status(500).json({ error: depError.message });
+          }
+        }
+
         const { error } = await supabase.from("products").delete().eq("id", productId);
         if (error) return res.status(500).json({ error: error.message });
         return res.status(200).json({ success: true, message: "Product deleted" });
@@ -1264,6 +1316,25 @@ export default async function handler(
     }
 
     // -------------------------------------------------------------------------
+    // ADMIN: Retail Orders — DELETE
+    // DELETE /api/admin/retail-orders/:id
+    // -------------------------------------------------------------------------
+    if (retailOrderMatch && req.method === "DELETE") {
+      const user = verifyToken(req);
+      if (!user) return res.status(401).json({ error: "Authentication required" });
+      if (user.role !== "admin") return res.status(403).json({ error: "Admin access required" });
+
+      const orderId = Number(retailOrderMatch[1]);
+      await supabase.from("retail_order_items").delete().eq("order_id", orderId);
+      await supabase.from("status_history").delete().eq("entity_type", "retail_order").eq("entity_id", orderId);
+
+      const { error } = await supabase.from("retail_orders").delete().eq("id", orderId);
+      if (error) return res.status(500).json({ error: error.message });
+
+      return res.status(200).json({ success: true, message: "Order deleted successfully" });
+    }
+
+    // -------------------------------------------------------------------------
     // ADMIN: Wholesale Orders
     // GET /api/admin/wholesale-orders
     // -------------------------------------------------------------------------
@@ -1322,6 +1393,22 @@ export default async function handler(
 
       if (error) return res.status(500).json({ error: error.message });
       return res.status(200).json(data);
+    }
+
+    // DELETE /api/admin/wholesale-orders/:id
+    if (adminWholesaleMatch && req.method === "DELETE") {
+      const user = verifyToken(req);
+      if (!user) return res.status(401).json({ error: "Authentication required" });
+      if (user.role !== "admin") return res.status(403).json({ error: "Admin access required" });
+
+      const orderId = Number(adminWholesaleMatch[1]);
+      await supabase.from("wholesale_order_items").delete().eq("wholesale_order_id", orderId);
+      await supabase.from("status_history").delete().eq("entity_type", "wholesale_order").eq("entity_id", orderId);
+
+      const { error } = await supabase.from("wholesale_orders").delete().eq("id", orderId);
+      if (error) return res.status(500).json({ error: error.message });
+
+      return res.status(200).json({ success: true, message: "Wholesale order deleted successfully" });
     }
 
     // -------------------------------------------------------------------------

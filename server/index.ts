@@ -1807,10 +1807,16 @@ app.delete('/api/admin/products/:id', authenticateToken, requireAdmin, (req: Aut
     return res.status(404).json({ error: 'Product not found' });
   }
 
-  // Remove related product images
-  db.prepare('DELETE FROM product_images WHERE product_id = ?').run(prodId);
-  // Remove product
-  db.prepare('DELETE FROM products WHERE id = ?').run(prodId);
+  const deleteProductTx = db.transaction((id: string) => {
+    db.prepare('DELETE FROM product_images WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM retail_order_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM bulk_enquiry_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM quotation_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM wholesale_order_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM products WHERE id = ?').run(id);
+  });
+
+  deleteProductTx(prodId);
 
   logAction('DELETE_PRODUCT', req.user!.fullName, `Deleted product #${prodId}: ${current.name}`);
   res.json({ message: 'Product deleted successfully', id: Number(prodId) });
