@@ -166,13 +166,23 @@ export const ProductCard: React.FC<ProductCardProps> = ({
             </div>
           ) : (
             <div>
-              <div className="text-[9px] sm:text-[10px] text-[#68756B] font-medium leading-none mb-0.5">
-                Retail Price
+              <div className="text-[9px] sm:text-[10px] text-[#68756B] font-medium leading-none mb-0.5 flex items-center justify-between gap-1">
+                <span>Retail Rate</span>
+                {product.mrp_per_piece != null && (
+                  <span className="text-[#138443] font-semibold">MRP ₹{Number(product.mrp_per_piece).toFixed(0)}/pc</span>
+                )}
               </div>
               <div className="text-base sm:text-xl font-extrabold text-[#183D2B] leading-none">
                 ₹{retailPrice.toFixed(2)}
                 <span className="text-[9px] sm:text-[11px] font-normal text-[#68756B] ml-0.5">/unit</span>
               </div>
+              {(product.qty_per_case != null || product.box_rate != null) && (
+                <div className="text-[9px] sm:text-[10px] text-[#68756B] font-medium mt-1 truncate">
+                  {product.qty_per_case != null ? `${product.qty_per_case}/case` : ''}
+                  {product.qty_per_case != null && product.box_rate != null ? ' • ' : ''}
+                  {product.box_rate != null ? `Box ₹${Number(product.box_rate).toFixed(0)}` : ''}
+                </div>
+              )}
             </div>
           )}
         </div>

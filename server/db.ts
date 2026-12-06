@@ -38,6 +38,9 @@ export function initDatabase() {
       description TEXT,
       retail_price REAL NOT NULL,
       wholesale_price REAL DEFAULT 0,
+      qty_per_case INTEGER,
+      mrp_per_piece REAL,
+      box_rate REAL,
       stock_quantity INTEGER NOT NULL DEFAULT 100,
       min_wholesale_qty INTEGER NOT NULL DEFAULT 50,
       image_url TEXT NOT NULL,
@@ -252,6 +255,15 @@ export function initDatabase() {
     if (!hasWholesalePrice) {
       db.exec('ALTER TABLE products ADD COLUMN wholesale_price REAL DEFAULT 0');
       console.log('Added wholesale_price column to products table.');
+    }
+    if (!tableInfo.some(col => col.name === 'qty_per_case')) {
+      db.exec('ALTER TABLE products ADD COLUMN qty_per_case INTEGER');
+    }
+    if (!tableInfo.some(col => col.name === 'mrp_per_piece')) {
+      db.exec('ALTER TABLE products ADD COLUMN mrp_per_piece REAL');
+    }
+    if (!tableInfo.some(col => col.name === 'box_rate')) {
+      db.exec('ALTER TABLE products ADD COLUMN box_rate REAL');
     }
   } catch (migErr) {
     console.error('Migration notice for wholesale_price:', migErr);

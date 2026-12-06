@@ -19,6 +19,9 @@ export interface Product {
   description: string;
   retail_price: number;
   wholesale_price?: number;
+  qty_per_case?: number | null;
+  mrp_per_piece?: number | null;
+  box_rate?: number | null;
   stock_quantity: number;
   min_wholesale_qty: number;
   image_url: string;

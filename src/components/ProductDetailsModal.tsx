@@ -207,6 +207,24 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                     <span className="text-[#68756B]">Packaging Type:</span>
                     <span className="font-semibold text-[#183D2B]">{product.packaging_type}</span>
                   </div>
+                  {product.qty_per_case != null && (
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-[#68756B]">Qty Per Case:</span>
+                      <span className="font-semibold text-[#183D2B]">{product.qty_per_case} pcs</span>
+                    </div>
+                  )}
+                  {product.mrp_per_piece != null && (
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-[#68756B]">MRP Per Piece:</span>
+                      <span className="font-semibold text-[#183D2B]">₹{Number(product.mrp_per_piece).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {product.box_rate != null && (
+                    <div className="flex justify-between py-0.5">
+                      <span className="text-[#68756B]">Box Rate:</span>
+                      <span className="font-semibold text-[#183D2B]">₹{Number(product.box_rate).toFixed(2)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between py-0.5">
                     <span className="text-[#68756B]">Availability:</span>
                     <span className="font-semibold text-[#138443]">

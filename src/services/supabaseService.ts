@@ -70,16 +70,29 @@ export async function fetchProductsFromSupabase(params?: {
   const { data, error } = await query;
   if (error) throw new Error(error.message);
 
-  return (data || []).map((row: any) => ({
-    ...row,
-    retail_price: Number(row.retail_price),
-    wholesale_price: Number(row.wholesale_price || 0),
-    category_name: row.product_categories?.name,
-    category_slug: row.product_categories?.slug,
-    extra_images: (row.product_images || [])
-      .sort((a: any, b: any) => a.display_order - b.display_order)
-      .map((img: any) => img.image_url),
-  }));
+  return (data || []).map((row: any) => {
+    const rawDesc = typeof row.description === 'string' ? row.description : '';
+    const match = rawDesc.match(/\n*\[PRICING_META:(\{[^}]*\})\]\s*$/);
+    let meta: any = {};
+    if (match) {
+      try { meta = JSON.parse(match[1]); } catch {}
+    }
+    const cleanDesc = match ? rawDesc.replace(/\n*\[PRICING_META:(\{[^}]*\})\]\s*$/, '').trim() || null : row.description;
+    return {
+      ...row,
+      retail_price: Number(row.retail_price),
+      wholesale_price: Number(row.wholesale_price || 0),
+      qty_per_case: row.qty_per_case ?? meta.qtyPerCase ?? null,
+      mrp_per_piece: row.mrp_per_piece ?? meta.mrpPerPiece ?? null,
+      box_rate: row.box_rate ?? meta.boxRate ?? null,
+      description: cleanDesc,
+      category_name: row.product_categories?.name,
+      category_slug: row.product_categories?.slug,
+      extra_images: (row.product_images || [])
+        .sort((a: any, b: any) => a.display_order - b.display_order)
+        .map((img: any) => img.image_url),
+    };
+  });
 }
 
 export async function fetchProductByIdFromSupabase(id: number): Promise<Product> {

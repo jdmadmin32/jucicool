@@ -54,6 +54,9 @@ export const ProductInventoryTab: React.FC = () => {
     packSize: '',
     packagingType: '',
     description: '',
+    qtyPerCase: '' as number | '',
+    mrpPerPiece: '' as number | '',
+    boxRate: '' as number | '',
     retailPrice: 20.0,
     wholesalePrice: 14.0,
     stockQuantity: 200,
@@ -165,6 +168,9 @@ export const ProductInventoryTab: React.FC = () => {
         packagingType: editingProduct.packaging_type,
         retailPrice: editingProduct.retail_price,
         wholesalePrice: editingProduct.wholesale_price,
+        qtyPerCase: editingProduct.qty_per_case ?? null,
+        mrpPerPiece: editingProduct.mrp_per_piece ?? null,
+        boxRate: editingProduct.box_rate ?? null,
         stockQuantity: editingProduct.stock_quantity,
         minWholesaleQty: editingProduct.min_wholesale_qty,
         description: editingProduct.description,
@@ -201,6 +207,9 @@ export const ProductInventoryTab: React.FC = () => {
     try {
       await createAdminProduct({
         ...newProd,
+        qtyPerCase: newProd.qtyPerCase === '' ? null : Number(newProd.qtyPerCase),
+        mrpPerPiece: newProd.mrpPerPiece === '' ? null : Number(newProd.mrpPerPiece),
+        boxRate: newProd.boxRate === '' ? null : Number(newProd.boxRate),
         imageUrl: resolvedImageUrl,
         shotImageUrl: newProd.shotImageUrl.trim() || '',
         extraImages: cleanExtra,
@@ -216,6 +225,9 @@ export const ProductInventoryTab: React.FC = () => {
         packSize: '',
         packagingType: '',
         description: '',
+        qtyPerCase: '',
+        mrpPerPiece: '',
+        boxRate: '',
         retailPrice: 20.0,
         wholesalePrice: 14.0,
         stockQuantity: 200,
@@ -280,8 +292,11 @@ export const ProductInventoryTab: React.FC = () => {
                 <th className="py-3.5 px-4">Item & Packaging</th>
                 <th className="py-3.5 px-4">Category</th>
                 <th className="py-3.5 px-4">Pack Size</th>
-                <th className="py-3.5 px-4 text-right">Retail Price</th>
-                <th className="py-3.5 px-4 text-right">Dealer Bulk Price</th>
+                <th className="py-3.5 px-4 text-center">Qty / Case</th>
+                <th className="py-3.5 px-4 text-right">MRP / Piece</th>
+                <th className="py-3.5 px-4 text-right">Box Rate</th>
+                <th className="py-3.5 px-4 text-right">Retail Rates</th>
+                <th className="py-3.5 px-4 text-right">Bulk Order Rates</th>
                 <th className="py-3.5 px-4 text-center">Warehouse Stock</th>
                 <th className="py-3.5 px-4 text-center">Wholesale MOQ</th>
                 <th className="py-3.5 px-4 text-center">Catalog Status</th>
@@ -291,14 +306,14 @@ export const ProductInventoryTab: React.FC = () => {
             <tbody className="divide-y divide-[#E6EBDD]">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-[#68756B]">
+                  <td colSpan={12} className="py-12 text-center text-[#68756B]">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#138443]" />
                     <span>Loading products inventory...</span>
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-[#68756B]">
+                  <td colSpan={12} className="py-12 text-center text-[#68756B]">
                     No products found.
                   </td>
                 </tr>
@@ -327,13 +342,28 @@ export const ProductInventoryTab: React.FC = () => {
                         <div className="font-medium text-[#183D2B]">{p.pack_size}</div>
                         <div className="text-[10px] text-slate-500">{p.packaging_type}</div>
                       </td>
+                      <td className="py-3 px-4 text-center">
+                        <span className="font-bold text-[#183D2B]">
+                          {p.qty_per_case ? `${p.qty_per_case} pcs` : '—'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <span className="font-bold text-[#183D2B]">
+                          {p.mrp_per_piece != null ? `₹${Number(p.mrp_per_piece).toFixed(2)}` : '—'}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4 text-right">
+                        <span className="font-bold text-[#183D2B]">
+                          {p.box_rate != null ? `₹${Number(p.box_rate).toFixed(2)}` : '—'}
+                        </span>
+                      </td>
                       <td className="py-3 px-4 text-right">
                         <span className="font-extrabold text-[#183D2B] text-sm">₹{Number(p.retail_price || 0).toFixed(2)}</span>
-                        <div className="text-[10px] text-[#68756B]">Normal Customer</div>
+                        <div className="text-[10px] text-[#68756B]">Retail Rates</div>
                       </td>
                       <td className="py-3 px-4 text-right">
                         <span className="font-extrabold text-[#138443] text-sm">₹{Number(p.wholesale_price || 0).toFixed(2)}</span>
-                        <div className="text-[10px] text-emerald-700 font-semibold">Dealer / Bulk</div>
+                        <div className="text-[10px] text-emerald-700 font-semibold">Bulk Order Rates</div>
                       </td>
                       <td className="py-3 px-4 text-center">
                         <div className="flex flex-col items-center gap-1">
@@ -473,55 +503,112 @@ export const ProductInventoryTab: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Retail Price (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={editingProduct.retail_price}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, retail_price: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] font-bold text-[#183D2B]"
-                  />
-                  <span className="text-[10px] text-[#68756B]">Normal Customer rate</span>
+              <div className="p-3 rounded-2xl bg-[#F8FBF4] border border-[#E6EBDD] space-y-3">
+                <div className="text-[11px] font-bold text-[#183D2B] uppercase tracking-wider">
+                  Price Categories & Case Breakdown
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Qty Per Case</label>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="e.g. 24"
+                      value={editingProduct.qty_per_case ?? ''}
+                      onChange={(e) => setEditingProduct({
+                        ...editingProduct,
+                        qty_per_case: e.target.value === '' ? null : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Pieces per box/case</span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">MRP Per Piece (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 10.00"
+                      value={editingProduct.mrp_per_piece ?? ''}
+                      onChange={(e) => setEditingProduct({
+                        ...editingProduct,
+                        mrp_per_piece: e.target.value === '' ? null : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Printed unit MRP</span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Box Rate (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 180.00"
+                      value={editingProduct.box_rate ?? ''}
+                      onChange={(e) => setEditingProduct({
+                        ...editingProduct,
+                        box_rate: e.target.value === '' ? null : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Rate per full box</span>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Dealer Bulk Price (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={editingProduct.wholesale_price || 0}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, wholesale_price: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-emerald-300 font-bold text-[#138443] bg-emerald-50/50"
-                  />
-                  <span className="text-[10px] text-emerald-700 font-medium">Logged-in Dealer rate</span>
-                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Retail Rates (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={editingProduct.retail_price}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, retail_price: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Normal Customer rate</span>
+                  </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Warehouse Stock</label>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={editingProduct.stock_quantity}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, stock_quantity: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] font-bold"
-                  />
-                </div>
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Bulk Order Rates (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={editingProduct.wholesale_price || 0}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, wholesale_price: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-300 font-bold text-[#138443] bg-emerald-50/50"
+                    />
+                    <span className="text-[10px] text-emerald-700 font-medium">Dealer / Bulk rate</span>
+                  </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Wholesale MOQ</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={editingProduct.min_wholesale_qty}
-                    onChange={(e) => setEditingProduct({ ...editingProduct, min_wholesale_qty: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] font-bold"
-                  />
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Warehouse Stock</label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={editingProduct.stock_quantity}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, stock_quantity: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Wholesale MOQ</label>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={editingProduct.min_wholesale_qty}
+                      onChange={(e) => setEditingProduct({ ...editingProduct, min_wholesale_qty: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold"
+                    />
+                  </div>
                 </div>
               </div>
 
@@ -686,55 +773,112 @@ export const ProductInventoryTab: React.FC = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Retail Price (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={newProd.retailPrice}
-                    onChange={(e) => setNewProd({ ...newProd, retailPrice: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] font-bold text-[#183D2B]"
-                  />
-                  <span className="text-[10px] text-[#68756B]">Normal Customer</span>
+              <div className="p-3 rounded-2xl bg-[#F8FBF4] border border-[#E6EBDD] space-y-3">
+                <div className="text-[11px] font-bold text-[#183D2B] uppercase tracking-wider">
+                  Price Categories & Case Breakdown
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Qty Per Case</label>
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="e.g. 24"
+                      value={newProd.qtyPerCase}
+                      onChange={(e) => setNewProd({
+                        ...newProd,
+                        qtyPerCase: e.target.value === '' ? '' : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Pieces per box/case</span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">MRP Per Piece (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 10.00"
+                      value={newProd.mrpPerPiece}
+                      onChange={(e) => setNewProd({
+                        ...newProd,
+                        mrpPerPiece: e.target.value === '' ? '' : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Printed unit MRP</span>
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Box Rate (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      placeholder="e.g. 180.00"
+                      value={newProd.boxRate}
+                      onChange={(e) => setNewProd({
+                        ...newProd,
+                        boxRate: e.target.value === '' ? '' : Number(e.target.value)
+                      })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Rate per full box</span>
+                  </div>
                 </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Dealer Price (₹)</label>
-                  <input
-                    type="number"
-                    step="0.01"
-                    required
-                    value={newProd.wholesalePrice}
-                    onChange={(e) => setNewProd({ ...newProd, wholesalePrice: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-emerald-300 font-bold text-[#138443] bg-emerald-50/50"
-                  />
-                  <span className="text-[10px] text-emerald-700 font-medium">Dealer Bulk</span>
-                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Retail Rates (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={newProd.retailPrice}
+                      onChange={(e) => setNewProd({ ...newProd, retailPrice: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white font-bold text-[#183D2B]"
+                    />
+                    <span className="text-[10px] text-[#68756B]">Normal Customer</span>
+                  </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Initial Stock</label>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={newProd.stockQuantity}
-                    onChange={(e) => setNewProd({ ...newProd, stockQuantity: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD]"
-                  />
-                </div>
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Bulk Order Rates (₹)</label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      required
+                      value={newProd.wholesalePrice}
+                      onChange={(e) => setNewProd({ ...newProd, wholesalePrice: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-emerald-300 font-bold text-[#138443] bg-emerald-50/50"
+                    />
+                    <span className="text-[10px] text-emerald-700 font-medium">Dealer / Bulk</span>
+                  </div>
 
-                <div>
-                  <label className="block font-semibold text-[#183D2B] mb-1">Wholesale MOQ</label>
-                  <input
-                    type="number"
-                    min="1"
-                    required
-                    value={newProd.minWholesaleQty}
-                    onChange={(e) => setNewProd({ ...newProd, minWholesaleQty: Number(e.target.value) })}
-                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD]"
-                  />
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Initial Stock</label>
+                    <input
+                      type="number"
+                      min="0"
+                      required
+                      value={newProd.stockQuantity}
+                      onChange={(e) => setNewProd({ ...newProd, stockQuantity: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-[#183D2B] mb-1">Wholesale MOQ</label>
+                    <input
+                      type="number"
+                      min="1"
+                      required
+                      value={newProd.minWholesaleQty}
+                      onChange={(e) => setNewProd({ ...newProd, minWholesaleQty: Number(e.target.value) })}
+                      className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white"
+                    />
+                  </div>
                 </div>
               </div>
 

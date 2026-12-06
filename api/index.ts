@@ -52,6 +52,54 @@ function makeReference(prefix: string) {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}`;
 }
 
+const PRICING_META_REGEX = /\n*\[PRICING_META:(\{[^}]*\})\]\s*$/;
+
+function toNullableNumber(val: any): number | null {
+  if (val === undefined || val === null || val === "") return null;
+  const num = Number(val);
+  return Number.isFinite(num) ? num : null;
+}
+
+function unpackProductPricing(p: any) {
+  const rawDesc = typeof p?.description === "string" ? p.description : "";
+  let meta: any = {};
+  const match = rawDesc.match(PRICING_META_REGEX);
+  if (match) {
+    try {
+      meta = JSON.parse(match[1]);
+    } catch {}
+  }
+  const cleanDescription = match ? rawDesc.replace(PRICING_META_REGEX, "").trim() || null : p?.description ?? null;
+
+  return {
+    qty_per_case: toNullableNumber(p?.qty_per_case ?? meta.qtyPerCase),
+    mrp_per_piece: toNullableNumber(p?.mrp_per_piece ?? meta.mrpPerPiece),
+    box_rate: toNullableNumber(p?.box_rate ?? meta.boxRate),
+    description: cleanDescription,
+  };
+}
+
+function packDescriptionWithPricing(
+  description: string | null | undefined,
+  pricing: { qtyPerCase: number | null; mrpPerPiece: number | null; boxRate: number | null }
+): string | null {
+  const clean = typeof description === "string" ? description.replace(PRICING_META_REGEX, "").trim() : "";
+  const hasAny =
+    pricing.qtyPerCase !== null || pricing.mrpPerPiece !== null || pricing.boxRate !== null;
+  if (!hasAny) return clean || null;
+
+  const metaTag = `[PRICING_META:${JSON.stringify(pricing)}]`;
+  return clean ? `${clean}\n\n${metaTag}` : metaTag;
+}
+
+function isMissingPricingColumnError(err: any): boolean {
+  const msg = String(err?.message || "").toLowerCase();
+  return (
+    (msg.includes("qty_per_case") || msg.includes("mrp_per_piece") || msg.includes("box_rate")) &&
+    (msg.includes("schema cache") || msg.includes("does not exist") || msg.includes("column"))
+  );
+}
+
 export default async function handler(
   req: VercelRequest,
   res: VercelResponse
@@ -111,25 +159,32 @@ export default async function handler(
       }
 
       return res.status(200).json(
-        (data || []).map((p: any) => ({
-          ...p,
-          retail_price: Number(p.retail_price),
-          wholesale_price: Number(p.wholesale_price || 0),
-          image_url: p.image_url,
-          shot_image_url: p.shot_image_url,
-          pack_size: p.pack_size,
-          packaging_type: p.packaging_type,
-          category_id: p.category_id,
-          category_name: p.product_categories?.name || "",
-          category_slug: p.product_categories?.slug || "",
-          is_active: p.is_active,
-          featured: p.featured,
-          stock_quantity: p.stock_quantity,
-          min_wholesale_qty: p.min_wholesale_qty,
-          extra_images: (p.product_images || [])
-            .sort((a: any, b: any) => a.display_order - b.display_order)
-            .map((img: any) => img.image_url),
-        }))
+        (data || []).map((p: any) => {
+          const pricing = unpackProductPricing(p);
+          return {
+            ...p,
+            retail_price: Number(p.retail_price),
+            wholesale_price: Number(p.wholesale_price || 0),
+            qty_per_case: pricing.qty_per_case,
+            mrp_per_piece: pricing.mrp_per_piece,
+            box_rate: pricing.box_rate,
+            description: pricing.description,
+            image_url: p.image_url,
+            shot_image_url: p.shot_image_url,
+            pack_size: p.pack_size,
+            packaging_type: p.packaging_type,
+            category_id: p.category_id,
+            category_name: p.product_categories?.name || "",
+            category_slug: p.product_categories?.slug || "",
+            is_active: p.is_active,
+            featured: p.featured,
+            stock_quantity: p.stock_quantity,
+            min_wholesale_qty: p.min_wholesale_qty,
+            extra_images: (p.product_images || [])
+              .sort((a: any, b: any) => a.display_order - b.display_order)
+              .map((img: any) => img.image_url),
+          };
+        })
       );
     }
 
@@ -144,7 +199,11 @@ export default async function handler(
       if (error) return res.status(500).json({ error: error.message });
       if (!data) return res.status(404).json({ error: "Product not found" });
 
-      return res.status(200).json(data);
+      const pricing = unpackProductPricing(data);
+      return res.status(200).json({
+        ...data,
+        ...pricing,
+      });
     }
 
     // -------------------------------------------------------------------------
@@ -1118,18 +1177,25 @@ export default async function handler(
       }
 
       return res.status(200).json(
-        (data || []).map((p: any) => ({
-          ...p,
-          retail_price: Number(p.retail_price || 0),
-          wholesale_price: Number(p.wholesale_price || 0),
-          stock_quantity: Number(p.stock_quantity || 0),
-          min_wholesale_qty: Number(p.min_wholesale_qty || 1),
-          category_name: p.product_categories?.name || "",
-          category_slug: p.product_categories?.slug || "",
-          extra_images: (p.product_images || [])
-            .sort((a: any, b: any) => a.display_order - b.display_order)
-            .map((img: any) => img.image_url),
-        }))
+        (data || []).map((p: any) => {
+          const pricing = unpackProductPricing(p);
+          return {
+            ...p,
+            retail_price: Number(p.retail_price || 0),
+            wholesale_price: Number(p.wholesale_price || 0),
+            qty_per_case: pricing.qty_per_case,
+            mrp_per_piece: pricing.mrp_per_piece,
+            box_rate: pricing.box_rate,
+            description: pricing.description,
+            stock_quantity: Number(p.stock_quantity || 0),
+            min_wholesale_qty: Number(p.min_wholesale_qty || 1),
+            category_name: p.product_categories?.name || "",
+            category_slug: p.product_categories?.slug || "",
+            extra_images: (p.product_images || [])
+              .sort((a: any, b: any) => a.display_order - b.display_order)
+              .map((img: any) => img.image_url),
+          };
+        })
       );
     }
 
@@ -1145,7 +1211,8 @@ export default async function handler(
       const body = req.body || {};
       const {
         name, flavor, categoryId, packSize, packagingType, description,
-        retailPrice, wholesalePrice, stockQuantity, minWholesaleQty,
+        retailPrice, wholesalePrice, qtyPerCase, mrpPerPiece, boxRate,
+        stockQuantity, minWholesaleQty,
         imageUrl, shotImageUrl, isActive, featured, extraImages,
       } = body;
 
@@ -1167,26 +1234,54 @@ export default async function handler(
         return res.status(400).json({ error: "At least one product photo is required" });
       }
 
-      const { data: product, error } = await supabase
+      const parsedQtyPerCase = toNullableNumber(qtyPerCase);
+      const parsedMrpPerPiece = toNullableNumber(mrpPerPiece);
+      const parsedBoxRate = toNullableNumber(boxRate);
+
+      const baseInsertPayload = {
+        name: String(name).trim(),
+        flavor: String(flavor).trim(),
+        category_id: Number(categoryId),
+        pack_size: String(packSize).trim(),
+        packaging_type: resolvedPackagingType,
+        description: description || null,
+        retail_price: Number(retailPrice),
+        wholesale_price: Number(wholesalePrice ?? 0),
+        stock_quantity: Number(stockQuantity ?? 100),
+        min_wholesale_qty: Number(minWholesaleQty ?? 1),
+        image_url: resolvedImageUrl,
+        shot_image_url: shotImageUrl ? String(shotImageUrl).trim() : null,
+        is_active: Number(isActive ?? 1),
+        featured: Number(featured ?? 0),
+      };
+
+      let { data: product, error } = await supabase
         .from("products")
         .insert({
-          name: String(name).trim(),
-          flavor: String(flavor).trim(),
-          category_id: Number(categoryId),
-          pack_size: String(packSize).trim(),
-          packaging_type: resolvedPackagingType,
-          description: description || null,
-          retail_price: Number(retailPrice),
-          wholesale_price: Number(wholesalePrice ?? 0),
-          stock_quantity: Number(stockQuantity ?? 100),
-          min_wholesale_qty: Number(minWholesaleQty ?? 1),
-          image_url: resolvedImageUrl,
-          shot_image_url: shotImageUrl ? String(shotImageUrl).trim() : null,
-          is_active: Number(isActive ?? 1),
-          featured: Number(featured ?? 0),
+          ...baseInsertPayload,
+          qty_per_case: parsedQtyPerCase,
+          mrp_per_piece: parsedMrpPerPiece,
+          box_rate: parsedBoxRate,
         })
         .select("*, product_categories(name, slug)")
         .single();
+
+      if (error && isMissingPricingColumnError(error)) {
+        const fallbackRes = await supabase
+          .from("products")
+          .insert({
+            ...baseInsertPayload,
+            description: packDescriptionWithPricing(description, {
+              qtyPerCase: parsedQtyPerCase,
+              mrpPerPiece: parsedMrpPerPiece,
+              boxRate: parsedBoxRate,
+            }),
+          })
+          .select("*, product_categories(name, slug)")
+          .single();
+        product = fallbackRes.data;
+        error = fallbackRes.error;
+      }
 
       if (error) {
         console.error("Admin create product error:", error);
@@ -1203,12 +1298,17 @@ export default async function handler(
         await supabase.from("product_images").insert(imageRows);
       }
 
+      const pricing = unpackProductPricing(product);
       return res.status(201).json({
         success: true,
         product: {
           ...product,
           retail_price: Number(product.retail_price || 0),
           wholesale_price: Number(product.wholesale_price || 0),
+          qty_per_case: pricing.qty_per_case,
+          mrp_per_piece: pricing.mrp_per_piece,
+          box_rate: pricing.box_rate,
+          description: pricing.description,
           category_name: product.product_categories?.name || "",
           category_slug: product.product_categories?.slug || "",
           extra_images: cleanExtraImages,
@@ -1267,6 +1367,9 @@ export default async function handler(
       if (body.description !== undefined) updates.description = body.description || null;
       if (body.retailPrice !== undefined) updates.retail_price = Number(body.retailPrice);
       if (body.wholesalePrice !== undefined) updates.wholesale_price = Number(body.wholesalePrice);
+      if (body.qtyPerCase !== undefined) updates.qty_per_case = toNullableNumber(body.qtyPerCase);
+      if (body.mrpPerPiece !== undefined) updates.mrp_per_piece = toNullableNumber(body.mrpPerPiece);
+      if (body.boxRate !== undefined) updates.box_rate = toNullableNumber(body.boxRate);
       if (body.stockQuantity !== undefined) updates.stock_quantity = Number(body.stockQuantity);
       if (body.minWholesaleQty !== undefined) updates.min_wholesale_qty = Number(body.minWholesaleQty);
       if (body.imageUrl !== undefined) updates.image_url = String(body.imageUrl).trim();
@@ -1277,16 +1380,50 @@ export default async function handler(
       let updatedProduct: any = null;
 
       if (Object.keys(updates).length > 0) {
-        const { data, error } = await supabase
+        let { data, error } = await supabase
           .from("products")
           .update(updates)
           .eq("id", productId)
           .select("*")
           .single();
 
+        if (error && isMissingPricingColumnError(error)) {
+          const { data: existingRow } = await supabase
+            .from("products")
+            .select("description")
+            .eq("id", productId)
+            .maybeSingle();
+          const existingPricing = unpackProductPricing(existingRow || {});
+
+          const fallbackUpdates = { ...updates };
+          delete fallbackUpdates.qty_per_case;
+          delete fallbackUpdates.mrp_per_piece;
+          delete fallbackUpdates.box_rate;
+
+          const baseDesc =
+            body.description !== undefined ? updates.description : existingPricing.description;
+          fallbackUpdates.description = packDescriptionWithPricing(baseDesc, {
+            qtyPerCase:
+              body.qtyPerCase !== undefined ? updates.qty_per_case : existingPricing.qty_per_case,
+            mrpPerPiece:
+              body.mrpPerPiece !== undefined ? updates.mrp_per_piece : existingPricing.mrp_per_piece,
+            boxRate: body.boxRate !== undefined ? updates.box_rate : existingPricing.box_rate,
+          });
+
+          const fallbackRes = await supabase
+            .from("products")
+            .update(fallbackUpdates)
+            .eq("id", productId)
+            .select("*")
+            .single();
+          data = fallbackRes.data;
+          error = fallbackRes.error;
+        }
+
         if (error) return res.status(500).json({ error: error.message });
         if (!data) return res.status(404).json({ error: "Product not found" });
-        updatedProduct = data;
+        const pricing = unpackProductPricing(data);
+        updatedProduct = { ...data, ...pricing };
       }
 
       // Replace extra gallery images if provided

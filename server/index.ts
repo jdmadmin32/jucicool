@@ -1681,6 +1681,9 @@ app.post('/api/admin/products', authenticateToken, requireAdmin, (req: AuthReque
     description,
     retailPrice,
     wholesalePrice = 0,
+    qtyPerCase = null,
+    mrpPerPiece = null,
+    boxRate = null,
     stockQuantity = 100,
     minWholesaleQty = 50,
     imageUrl,
@@ -1709,9 +1712,10 @@ app.post('/api/admin/products', authenticateToken, requireAdmin, (req: AuthReque
   const result = db.prepare(`
     INSERT INTO products (
       name, flavor, category_id, pack_size, packaging_type, description,
-      retail_price, wholesale_price, stock_quantity, min_wholesale_qty, image_url, shot_image_url,
+      retail_price, wholesale_price, qty_per_case, mrp_per_piece, box_rate,
+      stock_quantity, min_wholesale_qty, image_url, shot_image_url,
       is_active, featured
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   `).run(
     name.trim(),
     flavor.trim(),
@@ -1721,6 +1725,9 @@ app.post('/api/admin/products', authenticateToken, requireAdmin, (req: AuthReque
     description || null,
     Number(retailPrice),
     Number(wholesalePrice || 0),
+    qtyPerCase !== null && qtyPerCase !== '' && qtyPerCase !== undefined ? Number(qtyPerCase) : null,
+    mrpPerPiece !== null && mrpPerPiece !== '' && mrpPerPiece !== undefined ? Number(mrpPerPiece) : null,
+    boxRate !== null && boxRate !== '' && boxRate !== undefined ? Number(boxRate) : null,
     Number(stockQuantity),
     Number(minWholesaleQty),
     resolvedImageUrl,
@@ -1761,6 +1768,9 @@ app.patch('/api/admin/products/:id', authenticateToken, requireAdmin, (req: Auth
     description,
     retailPrice,
     wholesalePrice,
+    qtyPerCase,
+    mrpPerPiece,
+    boxRate,
     stockQuantity,
     minWholesaleQty,
     imageUrl,
@@ -1783,6 +1793,18 @@ app.patch('/api/admin/products/:id', authenticateToken, requireAdmin, (req: Auth
   if (wholesalePrice !== undefined || req.body.wholesale_price !== undefined) {
     updates.push('wholesale_price = ?');
     params.push(Number(wholesalePrice ?? req.body.wholesale_price));
+  }
+  if (qtyPerCase !== undefined) {
+    updates.push('qty_per_case = ?');
+    params.push(qtyPerCase !== null && qtyPerCase !== '' ? Number(qtyPerCase) : null);
+  }
+  if (mrpPerPiece !== undefined) {
+    updates.push('mrp_per_piece = ?');
+    params.push(mrpPerPiece !== null && mrpPerPiece !== '' ? Number(mrpPerPiece) : null);
+  }
+  if (boxRate !== undefined) {
+    updates.push('box_rate = ?');
+    params.push(boxRate !== null && boxRate !== '' ? Number(boxRate) : null);
   }
   if (stockQuantity !== undefined) { updates.push('stock_quantity = ?'); params.push(Number(stockQuantity)); }
   if (minWholesaleQty !== undefined) { updates.push('min_wholesale_qty = ?'); params.push(Number(minWholesaleQty)); }
