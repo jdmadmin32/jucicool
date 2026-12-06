@@ -969,18 +969,25 @@ export async function createAdminProduct(productData: any): Promise<any> {
 
     if (res.ok) {
       createdResult = await res.json();
+    } else {
+      const errData = await res.json().catch(() => null);
+      handleAdminAuthStatus(res, errData);
+      if (errData?.error) throw new Error(errData.error);
     }
-  } catch (err) {
+  } catch (err: any) {
+    if (err?.message && err.message !== 'Failed to fetch') {
+      throw err;
+    }
     console.warn('createAdminProduct server unavailable, saving locally:', err);
   }
 
   // Sync to local store
   const localProduct = createLocalProduct(productData);
 
-  // Sync to Supabase if configured
-  if (isSupabaseConfigured) {
+  // Sync to Supabase only when backend API was unavailable
+  if (!createdResult && isSupabaseConfigured) {
     try {
-      const { data: supaInserted } = await supabase
+      const { data: supaInserted, error } = await supabase
         .from('products')
         .insert([{
           name: productData.name,
@@ -993,13 +1000,17 @@ export async function createAdminProduct(productData: any): Promise<any> {
           wholesale_price: Number(productData.wholesalePrice ?? productData.wholesale_price ?? 0),
           stock_quantity: Number(productData.stockQuantity ?? productData.stock_quantity ?? 100),
           min_wholesale_qty: Number(productData.minWholesaleQty ?? productData.min_wholesale_qty ?? 50),
-          image_url: productData.imageUrl || productData.image_url || '/images/products/mango-bottle.png',
+          image_url: productData.imageUrl || productData.image_url || productData.shotImageUrl || productData.shot_image_url || (Array.isArray(productData.extraImages) && productData.extraImages[0]) || '',
           shot_image_url: productData.shotImageUrl || productData.shot_image_url || null,
           is_active: productData.isActive !== undefined ? Number(productData.isActive) : 1,
           featured: productData.featured ? 1 : 0
         }])
         .select('id')
         .maybeSingle();
+
+      if (error) {
+        throw new Error(error.message);
+      }
 
       if (supaInserted && Array.isArray(productData.extraImages) && productData.extraImages.length > 0) {
         const imgsToInsert = productData.extraImages.map((imgUrl: string, idx: number) => ({
@@ -1010,7 +1021,7 @@ export async function createAdminProduct(productData: any): Promise<any> {
         await supabase.from('product_images').insert(imgsToInsert);
       }
     } catch (supaErr) {
-      console.warn('Supabase product sync error (non-fatal):', supaErr);
+      console.warn('Supabase product sync error:', supaErr);
     }
   }
 

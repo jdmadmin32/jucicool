@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import ModelViewer from './ModelViewer';
 import { getProductModelUrl } from '../utils/productModels';
+import { getProductGalleryImages, getProductPrimaryImage } from '../utils/productImages';
 
 interface ProductDetailsModalProps {
   product: Product | null;
@@ -31,7 +32,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
 
   useEffect(() => {
     if (product) {
-      setActiveImage(product.shot_image_url || product.image_url || '');
+      setActiveImage(getProductPrimaryImage(product));
       setQty(isDealerRetailer ? (product.min_wholesale_qty || 10) : 1);
       setViewMode('photos');
     }
@@ -40,17 +41,13 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
   if (!product) return null;
 
   // All images
-  const allImages = Array.from(new Set([
-    product.shot_image_url || product.image_url,
-    product.image_url,
-    ...(product.extra_images || [])
-  ])).filter(Boolean) as string[];
+  const allImages = getProductGalleryImages(product);
 
   // Dealer rate set by admin
-  const wholesaleRate = (product.wholesale_price && product.wholesale_price > 0)
-    ? product.wholesale_price
-    : product.retail_price;
-  const effectiveUnitPrice = isDealerRetailer ? wholesaleRate : product.retail_price;
+  const retailPrice = Number(product.retail_price || 0);
+  const wholesalePrice = Number(product.wholesale_price || 0);
+  const wholesaleRate = wholesalePrice > 0 ? wholesalePrice : retailPrice;
+  const effectiveUnitPrice = isDealerRetailer ? wholesaleRate : retailPrice;
   const minQty = isDealerRetailer ? (product.min_wholesale_qty || 10) : 1;
 
   const handleAdd = () => {
@@ -251,7 +248,7 @@ export const ProductDetailsModal: React.FC<ProductDetailsModalProps> = ({
                           </button>
                         </div>
                         <div className="text-xl sm:text-2xl font-black text-[#183D2B]">
-                          ₹{product.retail_price.toFixed(2)}
+                          ₹{retailPrice.toFixed(2)}
                           <span className="text-xs font-normal text-[#68756B] ml-1">/ unit</span>
                         </div>
                       </div>

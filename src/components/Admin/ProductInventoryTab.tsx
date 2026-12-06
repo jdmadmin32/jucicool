@@ -15,13 +15,23 @@ import {
   ShieldCheck,
   Image as ImageIcon
 } from 'lucide-react';
-import { Product } from '../../types';
-import { fetchAdminProducts, updateAdminProduct, createAdminProduct, deleteAdminProduct } from '../../services/api';
+import { Product, ProductCategory } from '../../types';
+import { fetchAdminProducts, fetchCategories, updateAdminProduct, createAdminProduct, deleteAdminProduct } from '../../services/api';
+import { getProductPrimaryImage } from '../../utils/productImages';
 import { SinglePhotoUpload, MultiPhotoUpload } from './SoftCopyPhotoUploader';
 import { SecurityActionModal } from './DeleteConfirmationModal';
 
+const DEFAULT_CATEGORIES: ProductCategory[] = [
+  { id: 1, name: 'Fruit Drinks', slug: 'fruit-drinks', description: '', image_url: '', display_order: 1 },
+  { id: 2, name: 'Mango Drinks', slug: 'mango-drinks', description: '', image_url: '', display_order: 2 },
+  { id: 3, name: 'Flavored Candy', slug: 'candy', description: '', image_url: '', display_order: 3 },
+  { id: 4, name: 'Fruit Jelly', slug: 'jelly', description: '', image_url: '', display_order: 4 },
+  { id: 5, name: 'Natural Mineral Water', slug: 'mineral-water', description: '', image_url: '', display_order: 5 },
+];
+
 export const ProductInventoryTab: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<ProductCategory[]>(DEFAULT_CATEGORIES);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -41,15 +51,15 @@ export const ProductInventoryTab: React.FC = () => {
     name: '',
     flavor: '',
     categoryId: 1,
-    packSize: '250 ml Bottle',
-    packagingType: 'PET Bottle',
+    packSize: '',
+    packagingType: '',
     description: '',
     retailPrice: 20.0,
     wholesalePrice: 14.0,
     stockQuantity: 200,
     minWholesaleQty: 100,
-    imageUrl: '/images/products/mango-bottle.png',
-    shotImageUrl: '/images/products/shot-mango-bottle.png',
+    imageUrl: '',
+    shotImageUrl: '',
     extraImages: [] as string[],
     isActive: 1,
     featured: 0,
@@ -58,8 +68,14 @@ export const ProductInventoryTab: React.FC = () => {
   const loadProducts = async () => {
     setLoading(true);
     try {
-      const data = await fetchAdminProducts();
+      const [data, cats] = await Promise.all([
+        fetchAdminProducts(),
+        fetchCategories().catch(() => DEFAULT_CATEGORIES),
+      ]);
       setProducts(data);
+      if (Array.isArray(cats) && cats.length > 0) {
+        setCategories(cats);
+      }
     } catch (err) {
       console.error('Failed to load products:', err);
     } finally {
@@ -127,11 +143,24 @@ export const ProductInventoryTab: React.FC = () => {
 
   const handleAuthorizedSaveEdit = async () => {
     if (!editingProduct) return;
+    const cleanExtra = (editingProduct.extraImagesList || []).filter(Boolean);
+    const resolvedImageUrl =
+      (editingProduct.image_url || '').trim() ||
+      (editingProduct.shot_image_url || '').trim() ||
+      cleanExtra[0] ||
+      '';
+    if (!resolvedImageUrl) {
+      alert('Please upload at least one product photo.');
+      setUpdateSecurityOpen(false);
+      return;
+    }
+
     setIsSaving(true);
     try {
       await updateAdminProduct(editingProduct.id, {
         name: editingProduct.name,
         flavor: editingProduct.flavor,
+        categoryId: editingProduct.category_id,
         packSize: editingProduct.pack_size,
         packagingType: editingProduct.packaging_type,
         retailPrice: editingProduct.retail_price,
@@ -139,11 +168,11 @@ export const ProductInventoryTab: React.FC = () => {
         stockQuantity: editingProduct.stock_quantity,
         minWholesaleQty: editingProduct.min_wholesale_qty,
         description: editingProduct.description,
-        imageUrl: editingProduct.image_url,
-        shotImageUrl: editingProduct.shot_image_url,
+        imageUrl: resolvedImageUrl,
+        shotImageUrl: (editingProduct.shot_image_url || '').trim(),
         isActive: editingProduct.is_active,
         featured: editingProduct.featured,
-        extraImages: (editingProduct.extraImagesList || []).filter(Boolean),
+        extraImages: cleanExtra,
       });
       await loadProducts();
       setEditingProduct(null);
@@ -157,11 +186,25 @@ export const ProductInventoryTab: React.FC = () => {
 
   const handleCreateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    const cleanExtra = newProd.extraImages.filter(Boolean);
+    const resolvedImageUrl =
+      newProd.imageUrl.trim() ||
+      newProd.shotImageUrl.trim() ||
+      cleanExtra[0] ||
+      '';
+    if (!resolvedImageUrl) {
+      alert('Please upload at least one product photo.');
+      return;
+    }
+
     setIsSaving(true);
     try {
       await createAdminProduct({
         ...newProd,
-        extraImages: newProd.extraImages.filter(Boolean),
+        imageUrl: resolvedImageUrl,
+        shotImageUrl: newProd.shotImageUrl.trim() || '',
+        extraImages: cleanExtra,
+        isActive: newProd.isActive ? 1 : 0,
       });
       await loadProducts();
       setIsAddModalOpen(false);
@@ -169,16 +212,16 @@ export const ProductInventoryTab: React.FC = () => {
       setNewProd({
         name: '',
         flavor: '',
-        categoryId: 1,
-        packSize: '250 ml Bottle',
-        packagingType: 'PET Bottle',
+        categoryId: categories[0]?.id || 1,
+        packSize: '',
+        packagingType: '',
         description: '',
         retailPrice: 20.0,
         wholesalePrice: 14.0,
         stockQuantity: 200,
         minWholesaleQty: 100,
-        imageUrl: '/images/products/mango-bottle.png',
-        shotImageUrl: '/images/products/shot-mango-bottle.png',
+        imageUrl: '',
+        shotImageUrl: '',
         extraImages: [],
         isActive: 1,
         featured: 0,
@@ -267,7 +310,7 @@ export const ProductInventoryTab: React.FC = () => {
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
                           <img
-                            src={p.shot_image_url || p.image_url}
+                            src={getProductPrimaryImage(p)}
                             alt={p.name}
                             className="w-12 h-12 object-contain bg-slate-50 rounded-xl p-1 border border-[#E6EBDD]"
                           />
@@ -414,6 +457,20 @@ export const ProductInventoryTab: React.FC = () => {
                     className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD]"
                   />
                 </div>
+                <div>
+                  <label className="block font-semibold text-[#183D2B] mb-1">Category</label>
+                  <select
+                    value={editingProduct.category_id}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, category_id: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white"
+                  >
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -472,11 +529,21 @@ export const ProductInventoryTab: React.FC = () => {
                 <label className="block font-semibold text-[#183D2B] mb-1">Description</label>
                 <textarea
                   rows={2}
-                  value={editingProduct.description}
+                  value={editingProduct.description || ''}
                   onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
                   className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD]"
                 />
               </div>
+
+              <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F4F8F0] border border-[#E6EBDD] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={editingProduct.is_active === 1}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, is_active: e.target.checked ? 1 : 0 })}
+                  className="w-4 h-4 accent-[#138443] rounded"
+                />
+                <span className="font-bold text-[#183D2B]">Visible on Public Storefront (Active)</span>
+              </label>
 
               {/* Soft Copy Photos Upload (Compressed to ~2KB for Database) */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -485,7 +552,6 @@ export const ProductInventoryTab: React.FC = () => {
                   sublabel="Main soft copy (~2KB)"
                   value={editingProduct.image_url}
                   onChange={(dataUrl) => setEditingProduct({ ...editingProduct, image_url: dataUrl })}
-                  required
                 />
                 <SinglePhotoUpload
                   label="Shot / Detail Image Photo"
@@ -586,11 +652,11 @@ export const ProductInventoryTab: React.FC = () => {
                     onChange={(e) => setNewProd({ ...newProd, categoryId: Number(e.target.value) })}
                     className="w-full px-3 py-2 rounded-xl border border-[#E6EBDD] bg-white"
                   >
-                    <option value={1}>🍹 Fruit Juices</option>
-                    <option value={2}>🫧 Carbonated Drinks</option>
-                    <option value={3}>💧 Packaged Drinking Water</option>
-                    <option value={4}>⚡ Glucose Drinks</option>
-                    <option value={5}>🍬 Candies</option>
+                    {categories.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.name}
+                      </option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -690,7 +756,6 @@ export const ProductInventoryTab: React.FC = () => {
                   sublabel="Main soft copy (~2KB)"
                   value={newProd.imageUrl}
                   onChange={(dataUrl) => setNewProd({ ...newProd, imageUrl: dataUrl })}
-                  required
                 />
                 <SinglePhotoUpload
                   label="Shot / Detail Image Photo"
@@ -699,6 +764,16 @@ export const ProductInventoryTab: React.FC = () => {
                   onChange={(dataUrl) => setNewProd({ ...newProd, shotImageUrl: dataUrl })}
                 />
               </div>
+
+              <label className="flex items-center gap-2 p-2.5 rounded-xl bg-[#F4F8F0] border border-[#E6EBDD] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={newProd.isActive === 1}
+                  onChange={(e) => setNewProd({ ...newProd, isActive: e.target.checked ? 1 : 0 })}
+                  className="w-4 h-4 accent-[#138443] rounded"
+                />
+                <span className="font-bold text-[#183D2B]">Show on Public Storefront immediately (Active)</span>
+              </label>
 
               {/* Multiple Soft Copy Pictures */}
               <MultiPhotoUpload

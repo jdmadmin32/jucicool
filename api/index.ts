@@ -26,6 +26,10 @@ function setCors(res: VercelResponse) {
     "Access-Control-Allow-Headers",
     "Content-Type, Authorization"
   );
+  res.setHeader(
+    "Cache-Control",
+    "no-store, no-cache, must-revalidate, proxy-revalidate"
+  );
 }
 
 function verifyToken(req: VercelRequest) {
@@ -1145,8 +1149,22 @@ export default async function handler(
         imageUrl, shotImageUrl, isActive, featured, extraImages,
       } = body;
 
-      if (!name || !flavor || !categoryId || !packSize || !packagingType || !imageUrl || retailPrice == null || wholesalePrice == null) {
-        return res.status(400).json({ error: "Missing required product fields: name, flavor, categoryId, packSize, packagingType, imageUrl, retailPrice, wholesalePrice" });
+      const cleanExtraImages = Array.isArray(extraImages)
+        ? extraImages.map((u: any) => String(u || "").trim()).filter(Boolean)
+        : [];
+      const resolvedImageUrl =
+        String(imageUrl || "").trim() ||
+        String(shotImageUrl || "").trim() ||
+        cleanExtraImages[0] ||
+        "";
+      const resolvedPackagingType =
+        String(packagingType || "").trim() || "PET Bottle";
+
+      if (!name || !flavor || !categoryId || !packSize || retailPrice == null) {
+        return res.status(400).json({ error: "Missing required product fields: name, flavor, categoryId, packSize, retailPrice" });
+      }
+      if (!resolvedImageUrl) {
+        return res.status(400).json({ error: "At least one product photo is required" });
       }
 
       const { data: product, error } = await supabase
@@ -1156,18 +1174,18 @@ export default async function handler(
           flavor: String(flavor).trim(),
           category_id: Number(categoryId),
           pack_size: String(packSize).trim(),
-          packaging_type: String(packagingType).trim(),
+          packaging_type: resolvedPackagingType,
           description: description || null,
           retail_price: Number(retailPrice),
-          wholesale_price: Number(wholesalePrice),
+          wholesale_price: Number(wholesalePrice ?? 0),
           stock_quantity: Number(stockQuantity ?? 100),
           min_wholesale_qty: Number(minWholesaleQty ?? 1),
-          image_url: String(imageUrl).trim(),
+          image_url: resolvedImageUrl,
           shot_image_url: shotImageUrl ? String(shotImageUrl).trim() : null,
           is_active: Number(isActive ?? 1),
           featured: Number(featured ?? 0),
         })
-        .select("*")
+        .select("*, product_categories(name, slug)")
         .single();
 
       if (error) {
@@ -1176,18 +1194,26 @@ export default async function handler(
       }
 
       // Insert extra gallery images
-      if (Array.isArray(extraImages) && extraImages.length > 0) {
-        const imageRows = extraImages
-          .filter(Boolean)
-          .map((url: string, idx: number) => ({
-            product_id: product.id,
-            image_url: String(url).trim(),
-            display_order: idx,
-          }));
+      if (cleanExtraImages.length > 0) {
+        const imageRows = cleanExtraImages.map((url: string, idx: number) => ({
+          product_id: product.id,
+          image_url: url,
+          display_order: idx,
+        }));
         await supabase.from("product_images").insert(imageRows);
       }
 
-      return res.status(201).json({ success: true, product });
+      return res.status(201).json({
+        success: true,
+        product: {
+          ...product,
+          retail_price: Number(product.retail_price || 0),
+          wholesale_price: Number(product.wholesale_price || 0),
+          category_name: product.product_categories?.name || "",
+          category_slug: product.product_categories?.slug || "",
+          extra_images: cleanExtraImages,
+        },
+      });
     }
 
     // -------------------------------------------------------------------------

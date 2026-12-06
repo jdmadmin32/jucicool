@@ -1690,8 +1690,20 @@ app.post('/api/admin/products', authenticateToken, requireAdmin, (req: AuthReque
     extraImages = []
   } = req.body;
 
+  const cleanExtra = Array.isArray(extraImages)
+    ? extraImages.map((u: any) => String(u || '').trim()).filter(Boolean)
+    : [];
+  const resolvedImageUrl =
+    String(imageUrl || '').trim() ||
+    String(shotImageUrl || '').trim() ||
+    cleanExtra[0] ||
+    '';
+
   if (!name || !flavor || !categoryId || !packSize || retailPrice === undefined) {
     return res.status(400).json({ error: 'Name, flavor, category, pack size, and retail price are required' });
+  }
+  if (!resolvedImageUrl) {
+    return res.status(400).json({ error: 'At least one product photo is required' });
   }
 
   const result = db.prepare(`
@@ -1711,8 +1723,8 @@ app.post('/api/admin/products', authenticateToken, requireAdmin, (req: AuthReque
     Number(wholesalePrice || 0),
     Number(stockQuantity),
     Number(minWholesaleQty),
-    imageUrl || '/images/products/mango-bottle.png',
-    shotImageUrl || null,
+    resolvedImageUrl,
+    shotImageUrl ? String(shotImageUrl).trim() : null,
     isActive ? 1 : 0,
     featured ? 1 : 0
   );

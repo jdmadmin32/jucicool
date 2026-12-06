@@ -3,6 +3,7 @@ import { ShoppingBag, Eye, Plus, Minus, Building2, Check, Sparkles, Box } from '
 import { Product } from '../types';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
+import { getProductPrimaryImage } from '../utils/productImages';
 
 interface ProductCardProps {
   product: Product;
@@ -25,10 +26,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({
   const cartQuantity = cartItem ? cartItem.quantity : 0;
 
   // Pricing
-  const wholesaleRate = (product.wholesale_price && product.wholesale_price > 0)
-    ? product.wholesale_price
-    : product.retail_price;
-  const effectiveUnitPrice = isDealerRetailer ? wholesaleRate : product.retail_price;
+  const retailPrice = Number(product.retail_price || 0);
+  const wholesalePrice = Number(product.wholesale_price || 0);
+  const wholesaleRate = wholesalePrice > 0 ? wholesalePrice : retailPrice;
+  const effectiveUnitPrice = isDealerRetailer ? wholesaleRate : retailPrice;
   const minQty = isDealerRetailer ? (product.min_wholesale_qty || 10) : 1;
 
   const [qty, setQty] = useState(minQty);
@@ -69,7 +70,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
         className="relative aspect-square w-full rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#F9FAF6] to-white flex items-center justify-center p-2 sm:p-3 cursor-pointer overflow-hidden border border-[#E6EBDD]/40 group-hover:bg-[#F2F8EC]/50 transition-colors"
       >
         <img
-          src={product.shot_image_url || product.image_url}
+          src={getProductPrimaryImage(product)}
           alt={product.name}
           className="w-full h-full object-contain transition-transform duration-500 group-hover:scale-105 active:scale-95"
           loading="lazy"
@@ -152,7 +153,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                   Dealer
                 </span>
                 <span className="text-[10px] sm:text-xs text-[#68756B] line-through">
-                  ₹{product.retail_price.toFixed(0)}
+                  ₹{retailPrice.toFixed(0)}
                 </span>
               </div>
               <div className="text-base sm:text-xl font-black text-[#138443] leading-none">
@@ -169,7 +170,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({
                 Retail Price
               </div>
               <div className="text-base sm:text-xl font-extrabold text-[#183D2B] leading-none">
-                ₹{product.retail_price.toFixed(2)}
+                ₹{retailPrice.toFixed(2)}
                 <span className="text-[9px] sm:text-[11px] font-normal text-[#68756B] ml-0.5">/unit</span>
               </div>
             </div>
